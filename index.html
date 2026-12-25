@@ -1,0 +1,63 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MediCalc TR</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff5f5;color:#133445;font:16px/1.5 system-ui}header,main,footer{max-width:1000px;margin:auto;padding:20px}header{display:flex;align-items:center;gap:10px;font-size:21px}header b{margin-right:auto}svg{background:#08766d;border-radius:12px}main{display:grid;grid-template-columns:240px 1fr;gap:26px;padding-top:6px}section{background:white;border:1px solid #d9e5e7;border-radius:20px;padding:clamp(18px,4vw,36px);align-self:start}button,input,select{font:inherit;border:1px solid #b8cdcf;border-radius:10px;background:white;color:inherit;padding:10px;min-width:0}button,select{cursor:pointer}nav button{display:block;text-align:left;width:100%;background:none;border:0;font-size:15px}nav button[aria-pressed=true],button:hover{background:#d3eae6;color:#005d56;font-weight:600}small{display:block;font-weight:700;font-size:12px;letter-spacing:1.2px;color:#106e66;margin:12px 0 5px}h1{line-height:1.2;margin:8px 0 20px}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px}label{font-weight:600;font-size:14px}input,select{display:block;width:100%;margin-top:6px;font-size:16px;font-weight:400}output{display:block;background:#10384a;border-radius:14px;color:white;margin:24px 0 12px;padding:18px;white-space:pre-line}output strong{display:block;color:#8ef0d8;font-size:24px}p,footer,aside{font-size:14px;color:#49626c}aside{border-top:1px solid #dde9ea;margin-top:20px;padding-top:16px}#pick{display:none}a{color:#09665f}footer{padding-top:2px}@media(max-width:700px){main{display:block}nav{display:none}#pick{display:block;margin:0 0 14px}header,main,footer{padding-left:14px;padding-right:14px}}
+</style>
+<header><svg width="40" height="40" viewBox="0 0 40 40"><path d="M5 21H13L17 10L23 30L27 21H35" fill="none" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg><b>MediCalc TR</b><button id="lang">EN</button></header>
+<main><nav></nav><div><select id="pick" aria-label="Calculator"></select><section><small id="group"></small><h1></h1><form autocomplete="off"></form><output aria-live="polite"></output><button id="reset"></button><aside></aside></section></div></main><footer></footer>
+<script>
+const $=s=>document.querySelector(s)
+let en=false,i=0
+const t=s=>s.split('|')[+en]||s.split('|')[0]
+const age=['Yaş|Age',18,120],sex=['Cinsiyet|Sex',['Erkek|Male','Kadın|Female']],cr=['Serum kreatinin · mg/dL|Serum creatinine · mg/dL',.01,100],na=['Serum Na · mmol/L',1,300],gl=['Glukoz · mg/dL|Glucose · mg/dL',1,5000],ur=['İdrar kreatinin · mg/dL|Urine creatinine · mg/dL',.01,2000],yes=s=>[s,['Hayır|No','Evet|Yes']],sum=(...a)=>a.reduce((x,y)=>x+Number(y),0)
+const groups=['Böbrek|Renal','Elektrolitler|Electrolytes','Kardiyoloji|Cardiology','Yoğun bakım|Critical care']
+const fe=(s,u,c,v)=>100*u*c/(s*v)
+const list=[
+[0,'CKD-EPI 2021',[age,sex,cr],(a,f,c)=>{let x=c/(f?.7:.9);return 142*Math.min(1,x)**(f?-.241:-.302)*Math.max(1,x)**-1.2*.9938**a*(f?1.012:1)},'mL/min/1.73 m²','Kreatinin bazlı eGFR. Kreatinin hızla değişirken güvenilirliği düşer.|Creatinine-based eGFR. Less reliable with rapidly changing creatinine.', '10.1056/NEJMoa2102953'],
+[0,'Cockcroft–Gault',[age,sex,cr,['Hesapta kullanılan ağırlık · kg|Dosing weight · kg',1,600]],(a,f,c,w)=>(140-a)*w*(f?.85:1)/(72*c),'mL/min','CrCl ≈ (140 − yaş) × kg / (72 × Cr). Kadında × 0,85. Ağırlık seçimini kontrol edin.|CrCl ≈ (140 − age) × kg / (72 × Cr). Multiply by 0.85 for women. Check weight selection.','10.1159/000180580'],
+...[['FENa',na,['İdrar Na · mmol/L|Urine Na · mmol/L',0,1000]],['FEÜre|FEUrea',['Serum üre · mg/dL|Serum urea · mg/dL',.01,1500],['İdrar üre · mg/dL|Urine urea · mg/dL',0,10000]]].map(([name,s,u])=>[0,name,[s,u,cr,ur],fe,'%','100 × idrar analiti × serum Cr / (serum analiti × idrar Cr). Eş zamanlı örnek kullanın. Üre ve BUN değerlerini karıştırmayın.|100 × urine analyte × serum Cr / (serum analyte × urine Cr). Use paired samples. Do not mix urea and BUN.','10.1046/j.1523-1755.2002.00683.x']),
+[1,'Düzeltilmiş kalsiyum|Corrected calcium',[['Total Ca · mg/dL',0,40],['Albümin · g/dL|Albumin · g/dL',0,10]],(c,a)=>c+.8*(4-a),'mg/dL','Ca + 0,8 × (4 − albümin). KBH ve kritik hastalıkta yanıltıcı olabilir. İyonize Ca ile doğrulayın.|Ca + 0.8 × (4 − albumin). May mislead in CKD or critical illness. Verify with ionized Ca.'],
+[1,'Düzeltilmiş sodyum|Corrected sodium',[na,[gl[0],100,5000]],(n,g)=>n+1.6*(g-100)/100,'mmol/L','Katz tahmini · Na + 1,6 × (glukoz − 100) / 100. Ağır hiperglisemide sapabilir.|Katz estimate · Na + 1.6 × (glucose − 100) / 100. May diverge in severe hyperglycemia.','10.1056/NEJM197310182891607'],
+[1,'Serum osmolalitesi|Serum osmolality',[na,gl,['BUN · mg/dL',0,1000]],(n,g,b)=>2*n+g/18+b/2.8,'mOsm/kg','2 × Na + glukoz / 18 + BUN / 2,8. Etanol hariç.|2 × Na + glucose / 18 + BUN / 2.8. Excludes ethanol.'],
+[1,'Anyon açığı|Anion gap',[na,['Cl · mmol/L',0,250],['HCO₃ · mmol/L',0,100]],(n,c,b)=>n-c-b,'mmol/L','Na − Cl − HCO₃. Potasyum hariç, albümin düzeltmesi yok.|Na − Cl − HCO₃. Excludes potassium. No albumin correction.'],
+[2,'QTc',[['QT · ms',1,1500],['Kalp hızı · /dk|Heart rate · bpm',1,400]],(q,h)=>[q/Math.sqrt(60/h),q/Math.cbrt(60/h)],'ms','RR = 60 / hız. Bazett QT/√RR, Fridericia QT/∛RR. Düzensiz ritim ve geniş QRS için ayrıca değerlendirin.|RR = 60 / rate. Bazett QT/√RR, Fridericia QT/∛RR. Review separately for irregular rhythm or wide QRS.','10.1161/JAHA.116.003264'],
+[2,'CHA₂DS₂-VASc',[age,sex,...['Kalp yetersizliği veya LV disfonksiyonu|Heart failure or LV dysfunction','Hipertansiyon|Hypertension','Diyabet|Diabetes','İnme, GİA veya sistemik emboli|Stroke, TIA or systemic embolism','Vasküler hastalık|Vascular disease'].map(yes)],(a,f,c,h,d,s,v)=>sum(a>=75?2:a>=65,f,c,h,d,2*s,v),'/ 9','AF · ≥75 yaş ve inme/GİA/emboli öyküsü ikişer puan. 65–74 yaş ve diğer kriterler birer puan.|AF · Age ≥75 and prior stroke/TIA/embolism count twice each. Age 65–74 and remaining criteria count once.','10.1093/eurheartj/ehaa612'],
+[2,'HAS-BLED',['Sistolik KB >160 mmHg|Systolic BP >160 mmHg','Diyaliz, böbrek nakli veya Cr >200 µmol/L|Dialysis, renal transplant or Cr >200 µmol/L','Siroz veya bilirubin >2×ÜSN ve AST/ALT/ALP >3×ÜSN|Cirrhosis or bilirubin >2×ULN and AST/ALT/ALP >3×ULN','İnme öyküsü|Prior stroke','Majör kanama veya yatkınlık|Major bleeding or predisposition','VKA altında TTR <%60|TTR <60% on VKA','Yaş >65 veya ileri kırılganlık|Age >65 or extreme frailty','Antiagregan veya NSAİİ|Antiplatelet or NSAID','Aşırı alkol kullanımı|Excess alcohol use'].map(yes),sum,'/ 9','ESC 2020 · Her evet bir puan. Tek başına antikoagülasyon kararını belirlemez.|ESC 2020 · One point per yes. Do not base anticoagulation decisions on this alone.','10.1093/eurheartj/ehaa612'],
+[3,'qSOFA',[['Solunum · /dk|Breaths/min',0,120],['Sistolik KB · mmHg|Systolic BP · mmHg',0,400],yes('Bilinç değişikliği|Altered mentation')],(r,b,m)=>sum(r>=22,b<=100,m),'/ 3','Solunum ≥22, sistolik KB ≤100 ve bilinç değişikliği birer puan. Sepsisi dışlamaz.|One point each for RR ≥22, SBP ≤100 and altered mentation. Cannot rule out sepsis.','10.1001/jama.2016.0287'],
+[3,'SOFA · Sepsis-3',[['PaO₂/FiO₂ · mmHg',0,1500],yes('Solunum desteği|Respiratory support'),['Trombosit · 10⁹/L|Platelets · 10⁹/L',0,5000],['Bilirubin · mg/dL',0,200],['MAP · mmHg',0,300],['Dopamin · µg/kg/min|Dopamine · µg/kg/min',0,200],yes('Dobutamin|Dobutamine'),['Maks. adrenalin veya noradrenalin · µg/kg/min|Max epinephrine or norepinephrine · µg/kg/min',0,50],['GCS',3,15],cr,['İdrar · mL/24 sa|Urine · mL/24 h',0,60000]],(p,s,l,b,m,d,h,e,g,c,u)=>sum(p<100&&s?4:p<200&&s?3:p<300?2:p<400?1:0,l<20?4:l<50?3:l<100?2:l<150?1:0,b>=12?4:b>=6?3:b>=2?2:b>=1.2?1:0,e>.1||d>15?4:e>0||d>5?3:d>0||h?2:m<70?1:0,g<6?4:g<10?3:g<13?2:g<15?1:0,c>=5||u<200?4:c>=3.5||u<500?3:c>=2?2:c>=1.2?1:0),'/ 24','Klasik SOFA · 24 saatin en kötü değerleri. ≥1 saat verilen ajanları girin. Kullanılmayan ilaçlara 0 girin. Toplam skordur, değişim değildir.|Classic SOFA · Worst values over 24 h. Include agents given for ≥1 hour. Enter zero for unused drugs. Total score, not a change score.','10.1001/jama.2016.0287']
+]
+const form=$('form'),out=$('output')
+function calculate(){
+ const [, ,fields,fn,unit]=list[i],args=[]
+ for(const [k,el] of Array.from(form.elements).entries()){
+ const [title,min,max]=fields[k],v=el.value.trim().replace(',','.')
+ out.textContent=t('Tüm alanları doldurun.|Complete all fields.')
+ if(!v)return
+ if(typeof min==='number'&&(!/^(?:\d+\.?\d*|\.\d+)$/.test(v)||+v<min||+v>max||(['GCS',age[0]].includes(title)&&!Number.isInteger(+v)))){
+ out.textContent=t(title)+' · '+min+' – '+max+(['GCS',age[0]].includes(title)?t(' (tam sayı)| (integer)'):'');return}
+ args.push(+v)}
+ const result=fn(...args)
+ out.innerHTML=[].concat(result).map((v,k)=>'<strong>'+(Array.isArray(result)?['Bazett ','Fridericia '][k]:'')+v.toLocaleString(en?'en-US':'tr-TR',{maximumFractionDigits:2})+' '+unit+'</strong>').join('')
+}
+function draw(values=[]){
+ const [g,title,fields,,,note,doi]=list[i]
+ document.documentElement.lang=en?'en':'tr'
+ $('#lang').textContent=en?'TR':'EN'
+ $('nav').innerHTML=list.map(([cat,n],k)=>(list[k-1]?.[0]!==cat?'<small>'+t(groups[cat]).toLocaleUpperCase(en?'en':'tr')+'</small>':'')+'<button aria-pressed="'+(i===k)+'" onclick="i='+k+';draw()">'+t(n)+'</button>').join('')
+ $('#pick').innerHTML=list.map(([,n])=>'<option>'+t(n)+'</option>').join('')
+ $('#pick').selectedIndex=i
+ $('#group').textContent=t(groups[g]).toLocaleUpperCase(en?'en':'tr')+'   /   '+String(i+1).padStart(2,'0')
+ $('h1').textContent=t(title)
+ form.innerHTML=fields.map(([n,a])=>'<label>'+t(n)+(Array.isArray(a)?'<select><option value="">'+t('Seçin|Select')+'</option>'+a.map((s,k)=>'<option value="'+k+'">'+t(s)+'</option>').join('')+'</select>':'<input inputmode="decimal" placeholder="—">')+'</label>').join('')
+ values.forEach((v,k)=>form.elements[k].value=v)
+ $('#reset').textContent=t('Temizle|Clear')
+ $('aside').innerHTML=t(note)+' <a target="_blank" rel="noreferrer" href="'+(doi?'https://doi.org/'+doi:'https://hospitalhandbook.ucsf.edu/appendix-formulas/appendix-formulas')+'">'+t('Kaynak|Reference')+' ↗</a>'
+ $('footer').textContent=t('Erişkinler için eğitim prototipi · Klinik doğrulama yapılmadı. Sonuçları bağımsız kontrol edin. Veriler cihazda işlenir ve kaydedilmez.|Adult education prototype · No clinical validation. Check results independently. Entries are processed locally and not saved.')
+ calculate()
+}
+$('#lang').onclick=()=>{en=!en;draw(Array.from(form.elements,x=>x.value))}
+$('#reset').onclick=()=>{form.reset();calculate()}
+$('#pick').onchange=e=>{i=e.target.selectedIndex;draw()}
+form.oninput=calculate
+form.onsubmit=e=>e.preventDefault()
+draw()
+</script></html>
